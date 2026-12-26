@@ -1,12 +1,14 @@
 # Interview Practice Coach
 
-Paste a job ad and get five tailored interview questions in English or one of 10 Indian languages: Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia.
+Practise for a real job: paste a job ad (and optionally upload your CV), answer tailored questions, get scored on relevance, structure and evidence, then retry and see your score change. Works in English and 10 Indian languages: Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia.
 
 Built for the Sarvam Year-End Hackathon (Learn a New Skill track).
 
 ## Sarvam products
-- **Sarvam 105B** writes the questions.
-- **Sarvam Translate** translates them.
+- **Sarvam 105B** writes questions and coaching tips.
+- **Sarvam Prism** scores each answer.
+- **Sarvam Translate** translates questions and tips.
+- **Document AI** reads the CV.
 
 ## Setup
 1. `pip install -r requirements.txt`
