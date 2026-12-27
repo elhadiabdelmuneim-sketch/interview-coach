@@ -1,4 +1,5 @@
 import io
+import re
 import time
 import urllib.request
 import zipfile
@@ -10,7 +11,7 @@ QUESTION_PROMPT = (
     "You are an interview coach. Write exactly five interview questions for this job ad"
     " (and CV, if given), mixing skills and behaviour. Use plain English without jargon"
     " (say 'serious customer complaint', not 'escalation'). Start each with 'Please describe'"
-    " or 'How would you'. Return only a numbered list."
+    " or 'How would you'. Return only a numbered list, one question per line."
 )
 COACH_PROMPT = (
     "You are an interview coach. Give three short, numbered tips to improve this answer."
@@ -35,8 +36,13 @@ def chat(client, system, user):
     response = client.chat.completions(
         model="sarvam-105b",
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        reasoning_effort=None,
+        max_tokens=2000,
     )
-    return response.choices[0].message.content
+    content = response.choices[0].message.content
+    if not content:
+        raise RuntimeError("Sarvam 105B returned an empty reply")
+    return content
 
 
 def to_lines(client, text, language):
@@ -51,6 +57,12 @@ def to_lines(client, text, language):
         ).translated_text
         for line in lines
     ]
+
+
+def split_questions(text):
+    parts = re.split(r"(?m)^[\s*#]*\d+[.)][\s*]*", text)
+    parts = parts[1:] if len(parts) > 1 else parts
+    return [" ".join(part.split()) for part in parts if len(part.strip()) > 20][:5]
 
 
 def read_cv(client, data):
@@ -103,13 +115,18 @@ if st.button("Get my questions", type="primary"):
                 material = f"Job ad:\n{job_ad}"
                 if cv:
                     material += f"\n\nCV:\n{read_cv(client, cv.getvalue())[:6000]}"
-                english = to_lines(client, chat(client, QUESTION_PROMPT, material), "English")
-                english = [q for q in english if q[0].isdigit()][:5] or english[:5]
-                shown = to_lines(client, "\n".join(english), language)
+                for _ in range(2):
+                    english = split_questions(chat(client, QUESTION_PROMPT, material))
+                    if len(english) == 5:
+                        break
+                if not english:
+                    raise RuntimeError("No questions came back")
+                translated = to_lines(client, "\n".join(english), language)
+                shown = [f"Q{i + 1}. {q}" for i, q in enumerate(translated)]
             state.english, state.shown = english, shown
             state.scores, state.result = {}, None
         except Exception as error:
-            st.error(f"Something went wrong ({type(error).__name__}). Please try again.")
+            st.error(f"Something went wrong ({type(error).__name__}: {str(error)[:150]}). Please try again.")
 
 if state.get("shown"):
     number = st.radio("Choose a question", range(len(state.shown)),
@@ -130,12 +147,15 @@ if state.get("shown"):
                 state.result = (number, marks, state.scores.get(number), tips)
                 state.scores[number] = marks
             except Exception as error:
-                st.error(f"Something went wrong ({type(error).__name__}). Please try again.")
+                st.error(f"Something went wrong ({type(error).__name__}: {str(error)[:150]}). Please try again.")
 
     if state.get("result") and state.result[0] == number:
         _, marks, before, tips = state.result
-        for column, (name, value) in zip(st.columns(3), marks.items()):
-            change = round(value - before[name], 1) if before else None
-            column.metric(name, f"{value}/4", change)
+        for name, value in marks.items():
+            filled = int(round(value))
+            line = f"**{name}: {value}/4**  {'🟦' * filled}{'⬜' * (4 - filled)}"
+            if before:
+                line += f"  ({value - before[name]:+.1f})"
+            st.markdown(line)
         st.markdown("\n".join(tips))
         st.info("Improve your answer above and score it again.")
