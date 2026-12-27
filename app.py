@@ -1,7 +1,9 @@
+import base64
 import io
 import re
 import time
 import urllib.request
+import wave
 import zipfile
 
 import streamlit as st
@@ -65,6 +67,31 @@ def split_questions(text):
     return [" ".join(part.split()) for part in parts if len(part.strip()) > 20][:5]
 
 
+def speak(client, text, code):
+    response = client.text_to_speech.convert(
+        text=text[:2000], language_code=code, model="bulbul:v3", speaker="priya"
+    )
+    return base64.b64decode(response.audios[0])
+
+
+def transcribe(client, data, code):
+    # The quick speech-to-text call takes short clips, so send 25-second pieces.
+    parts = []
+    with wave.open(io.BytesIO(data)) as source:
+        params = source.getparams()
+        while frames := source.readframes(params.framerate * 25):
+            piece = io.BytesIO()
+            with wave.open(piece, "wb") as out:
+                out.setparams(params)
+                out.writeframes(frames)
+            result = client.speech_to_text.transcribe(
+                file=("answer.wav", piece.getvalue(), "audio/wav"),
+                model="saaras:v3", mode="transcribe", language_code=code,
+            )
+            parts.append(result.transcript)
+    return " ".join(parts)
+
+
 def read_cv(client, data):
     job = client.doc_ai.parse(
         file=[("cv.pdf", data, "application/pdf")], language="en-IN", output_format="md"
@@ -124,6 +151,7 @@ if st.button("Get my questions", type="primary"):
                 translated = to_lines(client, "\n".join(english), language)
                 shown = [f"Q{i + 1}. {q}" for i, q in enumerate(translated)]
             state.english, state.shown = english, shown
+            state.code = LANGUAGES[language] or "en-IN"
             state.scores, state.result = {}, None
         except Exception as error:
             st.error(f"Something went wrong ({type(error).__name__}: {str(error)[:150]}). Please try again.")
@@ -131,6 +159,25 @@ if st.button("Get my questions", type="primary"):
 if state.get("shown"):
     number = st.radio("Choose a question", range(len(state.shown)),
                       format_func=lambda i: state.shown[i])
+    code = state.get("code", "en-IN")
+    if st.button("🔊 Hear the question"):
+        try:
+            client = SarvamAI(api_subscription_key=st.secrets["SARVAM_API_KEY"])
+            spoken = state.shown[number].split(". ", 1)[-1]
+            st.audio(speak(client, spoken, code), format="audio/wav", autoplay=True)
+        except Exception as error:
+            st.error(f"Could not play it ({type(error).__name__}: {str(error)[:150]}).")
+
+    voice = st.audio_input("Speak your answer (or type it below)", key=f"voice{number}")
+    if voice and state.get(f"heard{number}") != hash(voice.getvalue()):
+        try:
+            client = SarvamAI(api_subscription_key=st.secrets["SARVAM_API_KEY"])
+            with st.spinner("Listening..."):
+                state[f"answer{number}"] = transcribe(client, voice.getvalue(), code)[:3000]
+            state[f"heard{number}"] = hash(voice.getvalue())
+        except Exception as error:
+            st.error(f"Could not transcribe ({type(error).__name__}: {str(error)[:150]}).")
+
     answer = st.text_area("Your answer", height=180, max_chars=3000, key=f"answer{number}")
     if st.button("Score my answer"):
         if not answer.strip():

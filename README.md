@@ -1,6 +1,6 @@
 # Interview Practice Coach
 
-Practise for a real job: paste a job ad (and optionally upload your CV), answer tailored questions, get scored on relevance, structure and evidence, then retry and see your score change. Works in English and 10 Indian languages: Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia.
+Practise for a real job: paste a job ad (and optionally upload your CV), answer tailored questions by voice or text, get scored on relevance, structure and evidence, then retry and see your score change. Works in English and 10 Indian languages: Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia.
 
 Built for the Sarvam Year-End Hackathon (Learn a New Skill track).
 
@@ -9,6 +9,8 @@ Built for the Sarvam Year-End Hackathon (Learn a New Skill track).
 - **Sarvam Prism** scores each answer.
 - **Sarvam Translate** translates questions and tips.
 - **Document AI** reads the CV.
+- **Bulbul** reads each question aloud.
+- **Saaras** turns your spoken answer into text.
 
 ## Setup
 1. `pip install -r requirements.txt`
