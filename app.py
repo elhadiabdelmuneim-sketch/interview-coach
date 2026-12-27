@@ -15,6 +15,10 @@ QUESTION_PROMPT = (
     " (say 'serious customer complaint', not 'escalation'). Start each with 'Please describe'"
     " or 'How would you'. Return only a numbered list, one question per line."
 )
+GUIDE = (
+    "A good answer says what the situation was, what you did and what changed."
+    " Speak for 30 to 60 seconds."
+)
 COACH_PROMPT = (
     "You are an interview coach. Give three short, numbered tips to improve this answer."
     " Do not invent facts about the candidate. Use plain English."
@@ -152,6 +156,7 @@ if st.button("Get my questions", type="primary"):
                 shown = [f"Q{i + 1}. {q}" for i, q in enumerate(translated)]
             state.english, state.shown = english, shown
             state.code = LANGUAGES[language] or "en-IN"
+            state.guide = " ".join(to_lines(client, GUIDE, language))
             state.scores, state.result = {}, None
         except Exception as error:
             st.error(f"Something went wrong ({type(error).__name__}: {str(error)[:150]}). Please try again.")
@@ -168,6 +173,7 @@ if state.get("shown"):
         except Exception as error:
             st.error(f"Could not play it ({type(error).__name__}: {str(error)[:150]}).")
 
+    st.info(state.get("guide", GUIDE))
     voice = st.audio_input("Speak your answer (or type it below)", key=f"voice{number}")
     if voice and state.get(f"heard{number}") != hash(voice.getvalue()):
         try:
